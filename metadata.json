@@ -1,0 +1,5 @@
+{
+  "name": "Ultimate RSI & MACD Crypto Scanner",
+  "description": "A comprehensive cryptocurrency scanner dashboard that provides real-time RSI, MACD, and other technical analysis data for various timeframes. Built with React and Tailwind CSS, it offers insights into market trends, overbought/oversold conditions, and potential trading opportunities.",
+  "requestFramePermissions": []
+}
