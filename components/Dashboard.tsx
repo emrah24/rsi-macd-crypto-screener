@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo } from 'react';
 import { useBinanceData } from '../hooks/useBinanceData';
 import { Timeframe, ProcessedCoinData, MultiTimeframeCoinData } from '../types';
@@ -100,7 +101,19 @@ const SignalTable: React.FC<{ data: ProcessedCoinData[] }> = ({ data }) => {
                     <tbody>
                         {data.map((coin) => (
                             <tr key={coin.symbol} className="border-b border-gray-700 hover:bg-gray-700/50 transition-colors">
-                                <td className="p-3 font-semibold text-white">{coin.symbol}</td>
+                                <td className="p-3 font-semibold text-white">
+                                    <a 
+                                        href={`https://tr.tradingview.com/chart/DQNMU0Ma/?symbol=BINANCE:${coin.symbol}.P`} 
+                                        target="_blank" 
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-2 hover:text-cyan-400 transition-colors"
+                                    >
+                                        {coin.symbol}
+                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                                        </svg>
+                                    </a>
+                                </td>
                                 <td className="p-3 text-right font-mono">${coin.price < 0.01 ? coin.price.toFixed(6) : coin.price.toFixed(3)}</td>
                                 <td className={`p-3 text-right font-semibold ${coin.priceChange >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                                     {coin.priceChange.toFixed(2)}%
@@ -172,7 +185,19 @@ const MultiTimeframeTable: React.FC<{
                     <tbody>
                         {data.map((coin) => (
                             <tr key={coin.symbol} className="border-b border-gray-700 hover:bg-gray-700/50 transition-colors">
-                                <td className="p-3 font-semibold text-white">{coin.symbol}</td>
+                                <td className="p-3 font-semibold text-white">
+                                    <a 
+                                        href={`https://tr.tradingview.com/chart/DQNMU0Ma/?symbol=BINANCE:${coin.symbol}.P`} 
+                                        target="_blank" 
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-2 hover:text-cyan-400 transition-colors"
+                                    >
+                                        {coin.symbol}
+                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                                        </svg>
+                                    </a>
+                                </td>
                                 <td className="p-3 text-right font-mono">${coin.price < 0.01 ? coin.price.toFixed(6) : coin.price.toFixed(3)}</td>
                                  <td className={`p-3 text-right font-semibold ${coin.priceChange >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                                     {coin.priceChange.toFixed(2)}%
@@ -272,109 +297,121 @@ const Dashboard: React.FC = () => {
                         price: coinData.price,
                         priceChange: coinData.priceChange,
                         confluenceCount: 0,
-                        baseRecommendation: coinData.recommendation,
-                        baseSignalColor: coinData.signalColor,
+                        baseRecommendation: '',
+                        baseSignalColor: '',
                         futuresVolumeUsdt: coinData.futures.futuresVolumeUsdt,
+                        fundingRate: coinData.futures.fundingRate,
                         timeframeData: {}
                     };
                 }
-                confluenceMap[coinData.symbol].confluenceCount++;
                 confluenceMap[coinData.symbol].timeframeData[tf] = coinData;
+                confluenceMap[coinData.symbol].confluenceCount++;
             }
         });
     });
 
-    const results = Object.values(confluenceMap).filter(c => c.confluenceCount > 1);
-    
-    results.forEach(coin => {
-      const primaryTfData = coin.timeframeData['1h'] || coin.timeframeData['4h'] || coin.timeframeData['15m'] || coin.timeframeData['1d'];
-      if (primaryTfData) {
-          coin.fundingRate = primaryTfData.futures.fundingRate;
-      }
-    });
-
-    const resultsWithAnalysis = results.map(coin => {
-      const coinWithData = { ...coin };
-      coinWithData.oiAnalysis = analyzeMultiTimeframeOI(coinWithData);
-      coinWithData.generalComment = generateGeneralComment(coinWithData);
-      return coinWithData;
-    });
-
-    return resultsWithAnalysis.sort((a, b) => {
-        const { key, direction } = multiSortConfig;
-        const dir = direction === 'asc' ? 1 : -1;
-
-        if (timeframes.includes(key as Timeframe)) {
-            const tfKey = key as Timeframe;
-            const aStrength = a.timeframeData[tfKey]?.recommendationStrength ?? -Infinity;
-            const bStrength = b.timeframeData[tfKey]?.recommendationStrength ?? -Infinity;
-            if (aStrength !== bStrength) return (aStrength - bStrength) * dir;
-        } else if (key.startsWith('oi_')) {
-            const tfKey = key.substring(3) as Timeframe;
-            const aOI = a.timeframeData[tfKey]?.futures.openInterestChange ?? (direction === 'asc' ? Infinity : -Infinity);
-            const bOI = b.timeframeData[tfKey]?.futures.openInterestChange ?? (direction === 'asc' ? Infinity : -Infinity);
-            if(aOI !== bOI) return (aOI - bOI) * dir;
-        } else if (key === 'oiAnalysis') {
-            const aStrength = a.oiAnalysis?.strength ?? -Infinity;
-            const bStrength = b.oiAnalysis?.strength ?? -Infinity;
-            if (aStrength !== bStrength) return (aStrength - bStrength) * dir;
-        }
-        else {
-             const aVal = a[key as keyof MultiTimeframeCoinData];
-             const bVal = b[key as keyof MultiTimeframeCoinData];
-            
-             if (typeof aVal === 'string' && typeof bVal === 'string') {
-                 return aVal.localeCompare(bVal) * dir;
-             }
-             if (typeof aVal === 'number' && typeof bVal === 'number') {
-                 if (aVal !== bVal) return (aVal - bVal) * dir;
-             }
+    // Determine the base recommendation from the most significant timeframe (e.g., 4h or 1h)
+    Object.values(confluenceMap).forEach(coin => {
+        const primaryTf = coin.timeframeData['4h'] || coin.timeframeData['1h'];
+        if (primaryTf) {
+            coin.baseRecommendation = primaryTf.recommendation;
+            coin.baseSignalColor = primaryTf.signalColor;
+        } else { // Fallback if no 4h/1h signal
+            const firstAvailableTf = timeframes.find(tf => coin.timeframeData[tf]);
+            if (firstAvailableTf) {
+                const data = coin.timeframeData[firstAvailableTf]!;
+                coin.baseRecommendation = data.recommendation;
+                coin.baseSignalColor = data.signalColor;
+            }
         }
         
-        return b.futuresVolumeUsdt - a.futuresVolumeUsdt;
+        // Add OI analysis and general comment
+        coin.oiAnalysis = analyzeMultiTimeframeOI(coin);
+        coin.generalComment = generateGeneralComment(coin);
     });
 
-  }, [marketData, multiSortConfig]);
+    return Object.values(confluenceMap).filter(c => c.confluenceCount > 0);
+  }, [marketData]);
 
+  const sortedMultiTimeframeCoins = useMemo(() => {
+    const sorted = [...multiTimeframeCoins];
+    const { key, direction } = multiSortConfig;
 
-  const RefreshButton = () => (
-      <button onClick={() => !loading && fetchData()} disabled={loading} className="flex items-center space-x-2 bg-gray-700 hover:bg-gray-600 disabled:bg-gray-800 disabled:cursor-not-allowed text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200">
-          <svg className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h5M20 20v-5h-5M4 4l1.5 1.5A9 9 0 0120.5 15M20 20l-1.5-1.5A9 9 0 003.5 9" />
-          </svg>
-          <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
-      </button>
-  );
+    sorted.sort((a, b) => {
+        const dir = direction === 'asc' ? 1 : -1;
+        
+        // Handle timeframe sorting
+        if (timeframes.includes(key as Timeframe)) {
+            const strengthA = a.timeframeData[key as Timeframe]?.recommendationStrength || -Infinity;
+            const strengthB = b.timeframeData[key as Timeframe]?.recommendationStrength || -Infinity;
+            return (strengthA - strengthB) * dir;
+        }
+
+        // Handle OI sorting
+        if ((key as string).startsWith('oi_')) {
+            const tf = (key as string).replace('oi_', '') as Timeframe;
+            const valA = a.timeframeData[tf]?.futures.openInterestChange ?? -Infinity;
+            const valB = b.timeframeData[tf]?.futures.openInterestChange ?? -Infinity;
+            return (valA - valB) * dir;
+        }
+        
+        // Handle OI analysis sorting
+        if (key === 'oiAnalysis') {
+            const strengthA = a.oiAnalysis?.strength ?? -Infinity;
+            const strengthB = b.oiAnalysis?.strength ?? -Infinity;
+            return (strengthA - strengthB) * dir;
+        }
+
+        // Handle string keys
+        if (key === 'symbol') {
+            return a.symbol.localeCompare(b.symbol) * dir;
+        }
+
+        // Handle numeric keys
+        const valA = a[key as keyof MultiTimeframeCoinData] as number;
+        const valB = b[key as keyof MultiTimeframeCoinData] as number;
+        
+        if (valA < valB) return -1 * dir;
+        if (valA > valB) return 1 * dir;
+        return 0;
+    });
+
+    return sorted;
+}, [multiTimeframeCoins, multiSortConfig]);
 
   return (
-    <div className="container mx-auto p-4 sm:p-6 lg:p-8">
-      <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
-        <div className="flex flex-col sm:flex-row items-center gap-4">
-          <ViewModeSelector selected={viewMode} onSelect={(mode) => { setViewMode(mode); setMultiSortConfig({key: 'confluenceCount', direction: 'desc'})}} />
-          {viewMode === 'single' && <TimeframeSelector selected={selectedTimeframe} onSelect={(tf) => { setSelectedTimeframe(tf); setActiveFilter('All');}} />}
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-              {lastUpdated && (
-                  <p className="text-sm text-gray-400">
-                      Last updated: {lastUpdated.toLocaleTimeString()}
-                  </p>
-              )}
-          </div>
-          <RefreshButton />
+    <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <ViewModeSelector selected={viewMode} onSelect={setViewMode} />
+        {viewMode === 'single' && <TimeframeSelector selected={selectedTimeframe} onSelect={setSelectedTimeframe} />}
+        <div className="flex items-center space-x-4">
+             <button
+                onClick={() => fetchData()}
+                disabled={loading}
+                className="px-4 py-2 text-sm font-semibold text-white bg-gray-700 rounded-lg hover:bg-gray-600 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed transition-colors"
+            >
+                {loading ? 'Refreshing...' : 'Refresh Now'}
+            </button>
+            <p className="text-sm text-gray-400">
+                Last updated: {lastUpdated ? lastUpdated.toLocaleTimeString() : 'N/A'}
+            </p>
         </div>
       </div>
-
-      {viewMode === 'single' && <SignalFilter categories={filterCategories} selected={activeFilter} onSelect={setActiveFilter} />}
-
-      {loading && !lastUpdated ? (
+      
+      {loading && allCoinsInSingleTimeframe.length === 0 ? (
         <div className="flex justify-center items-center h-96">
-            <LoadingSpinner />
+          <LoadingSpinner />
         </div>
-      ) : viewMode === 'single' ? (
-        <SignalTable data={filteredCoins} />
       ) : (
-        <MultiTimeframeTable data={multiTimeframeCoins} onSort={handleMultiSort} sortConfig={multiSortConfig} />
+        <>
+            {viewMode === 'single' && (
+                <>
+                    <SignalFilter categories={filterCategories} selected={activeFilter} onSelect={setActiveFilter} />
+                    <SignalTable data={filteredCoins} />
+                </>
+            )}
+            {viewMode === 'multi' && <MultiTimeframeTable data={sortedMultiTimeframeCoins} sortConfig={multiSortConfig} onSort={handleMultiSort} />}
+        </>
       )}
     </div>
   );
